@@ -18,12 +18,12 @@ export function pendingShardCount(hotels, { now = new Date(), horizon = 60 } = {
   return Math.min(horizon + 1, Math.max(1, Math.ceil(pending / JOBS_PER_SHARD)));
 }
 
-/** Cada cuántos días se relee una noche: las próximas 2 semanas cambian más.
- * Con 12 hoteles y 60 días son ~170 lecturas por día, ~1.550 minutos por mes
- * (dentro de los 2.000 gratis de GitHub Actions). Ninguna noche pasa más de 5
- * días sin leer; el PMS da por buena una lectura de Booking por 7 días. */
+/** Cada cuántos días se relee una noche: todas, todos los días. El lector
+ * corre en un repo público (minutos de GitHub Actions gratis), así que no hace
+ * falta espaciar: con 13 hoteles y 61 noches son ~800 lecturas por mañana. */
 export function refreshEveryDays(offset) {
-  return offset <= 14 ? 3 : 6;
+  void offset;
+  return 1;
 }
 
 const dayNumber = (isoDate) => Math.round(Date.parse(isoDate + "T12:00:00Z") / 86400000);
