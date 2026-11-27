@@ -1,0 +1,75 @@
+name: Lector diario
+on:
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Verificar una noche pendiente por hotel (un solo lote)"
+        type: boolean
+        default: false
+  # 06:05 en Argentina.
+  schedule:
+    - cron: "5 9 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: lector-diario
+  cancel-in-progress: false
+jobs:
+  plan:
+    name: Fechas pendientes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      shards: ${{ steps.pending.outputs.shards }}
+      shard_count: ${{ steps.pending.outputs.shard_count }}
+      has_work: ${{ steps.pending.outputs.has_work }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - id: pending
+        run: node lector/plan.mjs
+        env:
+          BOOKING_SAMPLE: ${{ inputs.sample }}
+          BOOKING_TARGETS_URL: ${{ secrets.BOOKING_TARGETS_URL }}
+          BOOKING_TARGETS_TOKEN: ${{ secrets.BOOKING_TARGETS_TOKEN }}
+  read:
+    needs: plan
+    if: needs.plan.outputs.has_work == 'true'
+    name: Lote ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: ${{ fromJSON(inputs.sample && '[0]' || needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Chromium en caché: no se descarga en cada lote.
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.60.0
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      # Sin artefactos ni modo detallado: el registro público muestra sólo totales.
+      - name: Leer y enviar
+        run: node lector/daily.mjs
+        env:
+          BOOKING_IMPORT_PMS: "true"
+          BOOKING_TARGETS_URL: ${{ secrets.BOOKING_TARGETS_URL }}
+          BOOKING_TARGETS_TOKEN: ${{ secrets.BOOKING_TARGETS_TOKEN }}
+          BOOKING_SHARD: ${{ matrix.shard }}
+          BOOKING_SHARD_COUNT: ${{ needs.plan.outputs.shard_count }}
+          BOOKING_SAMPLE: ${{ inputs.sample }}
+          BOOKING_PILOT_DIAGNOSTICS_DIR: /tmp/lector

@@ -1,0 +1,12 @@
+{
+  "name": "booking-lector",
+  "private": true,
+  "description": "Lee precios públicos de Booking (como celular) y los envía a un servicio configurado por secretos.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@playwright/test": "1.60.0"
+  }
+}
