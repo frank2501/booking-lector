@@ -202,7 +202,7 @@ try {
   if (process.env.GITHUB_STEP_SUMMARY)
     await appendFile(
       process.env.GITHUB_STEP_SUMMARY,
-      `## ${summary.sample ? "Muestra de diagnóstico" : "Cobertura Booking"}, lote ${shard + 1}/${shardCount}\n\n${JSON.stringify(summary)}\n\nHorizonte: hoy a +60 días. Consultas de una noche, para los adultos configurados; si Booking pide estadía mínima, se reintenta con 3 y 7 noches y se guarda el precio por noche. Los datos incompletos no generan sugerencias. Corre una vez por día: las próximas 2 semanas se releen cada 3 días y el resto cada 6; lo pendiente se retoma al día siguiente.\n`,
+      `## ${summary.sample ? "Muestra de diagnóstico" : "Cobertura Booking"}, lote ${shard + 1}/${shardCount}\n\n${JSON.stringify(summary)}\n\nHorizonte: hoy a +60 días. Consultas de una noche, para los adultos configurados; si Booking pide estadía mínima, se reintenta con 3 y 7 noches y se guarda el precio por noche. Los datos incompletos no generan sugerencias. Corre todas las mañanas y relee todas las noches; lo pendiente se retoma al día siguiente.\n`,
     );
 }
 // A green run means all scheduled dates were verified, not merely one import.
