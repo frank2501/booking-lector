@@ -6,7 +6,7 @@ on:
         description: "Verificar una noche pendiente por hotel (un solo lote)"
         type: boolean
         default: false
-  # 06:05 en Argentina.
+  # Todas las mañanas, 06:05 en Argentina: relee todas las noches.
   schedule:
     - cron: "5 9 * * *"
 permissions:
@@ -42,7 +42,8 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      max-parallel: 1
+      # Dos lotes a la vez: a las ~9 está todo leído sin cargar de más a Booking.
+      max-parallel: 2
       matrix:
         shard: ${{ fromJSON(inputs.sample && '[0]' || needs.plan.outputs.shards) }}
     steps:
