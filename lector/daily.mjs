@@ -34,7 +34,8 @@ const jobs =
       })
     : pending;
 const start = Date.now();
-const budget = 14 * 60_000;
+// Con reintentos por restricciones un lote tarda más: hasta 28 min (el job corta a 35).
+const budget = 28 * 60_000;
 const browser = await chromium.launch({ headless: true });
 const identities = new Map();
 const failures = new Map();
@@ -42,7 +43,7 @@ const outcomes = [];
 const diagnosed = new Set();
 let imported = 0;
 // Reintentos con más noches (estadía mínima): con tope, para no gastar minutos.
-const maxRetries = Number(process.env.BOOKING_MAX_RETRIES ?? 120);
+const maxRetries = Number(process.env.BOOKING_MAX_RETRIES ?? 600);
 let retries = 0;
 // Noches ya guardadas por una lectura de varias noches: no se vuelven a buscar.
 const covered = new Set();
@@ -95,13 +96,13 @@ try {
         const captureKey = `github:${process.env.GITHUB_RUN_ID ?? start}:${process.env.GITHUB_RUN_ATTEMPT ?? 1}:${job.check_in}:${key}`;
         // El propio se lee igual que cada competidor: el primer precio del
         // buscador de Booking (su habitación más barata), como celular.
-        const readStay = (check_out) =>
+        const readStay = (check_in, check_out) =>
           readWithRetry(() =>
           readPublicBooking(
             browser,
             {
               ...hotel,
-              check_in: job.check_in,
+              check_in,
               check_out,
               adults,
             },
@@ -114,9 +115,11 @@ try {
             },
           ),
           );
-        const longer = await readLongerStay(await readStay(job.check_out), (n) =>
-          readStay(addDays(job.check_in, n)),
-          retryOptions,
+        const longer = await readLongerStay(
+          await readStay(job.check_in, job.check_out),
+          job.check_in,
+          (check_in, n) => readStay(check_in, addDays(check_in, n)),
+          { ...retryOptions, today: addDays(job.check_in, -(job.offset ?? 0)) },
         );
         const quote = longer.quote;
         const nights = longer.nights;
@@ -128,8 +131,9 @@ try {
           adults,
           capture_key: captureKey,
           status: "verified",
-          check_in: job.check_in,
-          check_out: addDays(job.check_in, nights),
+          // La estadía que se leyó (puede llegar antes, si no se podía llegar ese día).
+          check_in: longer.checkIn,
+          check_out: addDays(longer.checkIn, nights),
           nights,
           availability: quote.availability,
           price: quote.price,
@@ -141,7 +145,7 @@ try {
           source_url: sanitizedUrl(quote.source_url),
         };
         // Guardar cada lectura inmediatamente: un fallo posterior no pierde el lote.
-        const rows = stayRows(result, nights);
+        const rows = stayRows(result, nights, job.check_in);
         if (quote.availability === "available")
           for (const row of rows) covered.add(`${key}|${row.stay_date}`);
         const saved = await importWithRetry(() => importQuotes(rows));
